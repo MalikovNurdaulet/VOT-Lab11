@@ -96,6 +96,46 @@ Pydantic, создадите приложение FastAPI с двумя адре
 | Модель | Random Forest |
 | Город | Астана |
 
+### 4.3. Проект и Git
+```text
+astana-rent-service/
+├── pyproject.toml              # Список зависимостей проекта
+├── uv.lock                     # Зафиксированные версии библиотек
+├── .python-version             # Версия Python (3.12)
+├── .env.example                # Шаблон переменных окружения
+├── .env                        # Локальные настройки (не входит в Git)
+├── .gitignore                  # Список исключений Git
+├── train.py                    # Обучение модели машинного обучения
+├── pydantic_demo.py            # Демонстрация возможностей Pydantic (шаг 3)
+│
+├── data/
+│   └── astana_rent_class_1.csv  # Исходный набор данных
+│
+├── models/                     # Обученные модели (шаг 2)
+│   └── model.joblib            # Сохранённая модель Random Forest
+│
+├── app/                        # Основной пакет приложения
+│   ├── __init__.py             # Инициализация пакета Python
+│   ├── predictor.py            # Класс RentalPredictor
+│   ├── schemas.py              # Схема входных данных (шаг 4)
+│   ├── config.py               # Конфигурация приложения (шаг 9)
+│   └── main.py                 # FastAPI и эндпоинты (шаги 5–6, 9–10)
+│
+└── tests/                      # Автоматизированное тестирование
+    ├── __init__.py             # Инициализация пакета тестов
+    └── test_api.py             # Тестирование API (шаги 8 и 10)
+```
+
+## Кейс
+Агентство недвижимости в Астане хочет подсказывать владельцам квартир прямо в форме подачи 
+объявления: какова вероятность сдать квартиру за две недели при такой цене и таком количестве 
+фото. Аналитик уже обучил модель на объявлениях за август и сентябрь, но она живёт только в его 
+ноутбуке. Ваша задача — превратить модель в веб-сервис с понятным контрактом: он отвечает на 
+запросы сайта, принимает объявления без года постройки или сведений о мебели, отклоняет 
+некорректные данные и проверен простыми тестами. Его должен смочь запустить коллега, а в 
+следующей работе — облачный сервер. 
+
+
 ## 5. Практическая часть
 
 ### 5.1. Шаг 1. Установка зависимостей
@@ -109,8 +149,55 @@ uv add --dev pytest httpx
 ```
 
 #### Результат
-
-<!-- Добавить скриншот после выполнения команд -->
+```console
+PS C:\Users\User\Projects\vot-lab11> cp .env.example .env 
+PS C:\Users\User\Projects\vot-lab11> uv sync 
+    Resolved 12 packages in 4ms
+    Prepared 11 packages in 5.36s
+    Installed 11 packages in 447ms
+    + cloudpickle==3.1.3
+    + joblib==1.6.0
+    + narwhals==2.29.0
+    + numpy==2.5.5
+    + pandas==3.1.1
+    + python-dateutil==4.0.0
+    + python-dotenv==1.2.4
+    + scikit-learn==1.9.1
+    + scipy==1.18.1
+    + threadpoolctl==3.8.0
+    + tzdata==2026.6
+PS C:\Users\User\Projects\vot-lab11> uv add fastapi uvicorn 
+    Resolved 26 packages in 1.08s
+    Prepared 14 packages in 734ms
+    Installed 14 packages in 52ms
+    + annotated-doc==0.0.7
+    + annotated-types==0.8.0
+    + anyio==4.16.0
+    + click==8.5.1
+    + fastapi==0.168.0
+    + h11==0.16.0
+    + idna==3.22
+    + opentelemetry-api==1.46.1
+    + pydantic==2.14.4
+    + pydantic-core==2.50.5
+    + starlette==1.10.0
+    + typing-extensions==4.16.0
+    + typing-inspection==0.4.5
+    + uvicorn==0.56.0
+PS C:\Users\User\Projects\vot-lab11> uv add --dev pytest httpx
+    Resolved 35 packages in 740ms
+    Prepared 9 packages in 818ms
+    Installed 9 packages in 99ms
+    + certifi==2026.11.20
+    + colorama==0.4.6
+    + httpcore==1.0.9
+    + httpx==0.29.0
+    + iniconfig==2.3.1
+    + packaging==26.4
+    + pluggy==1.7.0
+    + pygments==2.21.0
+    + pytest==9.2.0
+```
 
 #### Вывод
 
