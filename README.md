@@ -706,3 +706,292 @@ PS C:\Users\User\Projects\vot-lab11> uv run pytest -q tests
 ```
 
 ### 5.9. Шаг 9. Настройки Settings и .env
+#### 1. Установка библиотеки
+```console
+PS C:\Users\User\Projects\vot-lab11> uv add pydantic-settings
+    Resolved 36 packages in 710ms
+    Prepared 1 package in 343ms
+    Installed 1 package in 12ms
+    + pydantic-settings==2.16.4
+
+PS C:\Users\User\Projects\vot-lab11> uv pip show pydantic-settings
+    Name: pydantic-settings
+    Version: 2.16.4
+    Location: C:\Users\User\Projects\vot-lab11\.venv\Lib\site-packages
+    Requires: pydantic, python-dotenv, typing-extensions, typing-inspection
+    Required-by:
+```
+#### 2. Конфигурационный файл
+```python
+DATA_PATH=data/astana_rent_class_1.csv
+MODEL_PATH=models/model.joblib
+```
+#### 3. Создание класса Settings
+| Компонент | Назначение |
+| :--- | :--- |
+| BaseSettings | Загрузка и валидация настроек |
+| SettingsConfigDict | Настройка конфигурации |
+| env_file | Определение файла переменных окружения |
+| extra="ignore" | Игнорирование дополнительных переменных в .env |
+| model_path | Путь к обученной модели |
+
+#### 4. Проверка загрузки настроек
+```console
+PS C:\Users\User\Projects\vot-lab11> uv run python
+    Python 3.13.16 (tags/v3.13.16:cbc944f, Sep 30 2026, 19:17:50) [MSC v.1944 64 bit (AMD64)] on win32
+    Type "help", "copyright", "credits" or "license" for more information.
+    Ctrl click to launch VS Code Native REPL (https://aka.ms/python-native-repl)
+    >>> from app.config import settings
+    >>> print(settings)
+    model_path='models/model.joblib'
+
+    KeyboardInterrupt
+    >>> exit()
+```
+
+#### 6. Эксперимент без extra="ignore"
+```console
+PS C:\Users\User\Projects\vot-lab11> uv run python
+    Python 3.13.16 (tags/v3.13.16:cbc944f, Sep 30 2026, 19:17:50) [MSC v.1944 64 bit (AMD64)] on win32
+    Type "help", "copyright", "credits" or "license" for more information.
+    Ctrl click to launch VS Code Native REPL (https://aka.ms/python-native-repl)
+    >>> from app.config import settings
+    Traceback (most recent call last):
+    File "<python-input-0>", line 1, in <module>
+        from app.config import settings
+    File "C:\Users\User\Projects\vot-lab11\app\config.py", line 15, in <module>
+        settings = Settings()
+    File "C:\Users\User\Projects\vot-lab11\.venv\Lib\site-packages\pydantic_settings\main.py", line 292, in __init__
+        super().__init__(**__pydantic_self__.__class__._settings_build_values(sources, init_kwargs))
+        ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "C:\Users\User\Projects\vot-lab11\.venv\Lib\site-packages\pydantic\main.py", line 280, in __init__
+        validated_self = self.__pydantic_validator__.validate_python(data, self_instance=self)
+    pydantic_core._pydantic_core.ValidationError: 1 validation error for Settings
+    data_path
+
+    Extra inputs are not permitted [type=extra_forbidden, input_value='data/astana_rent_class_1.csv', input_type=str]
+        For further information visit https://errors.pydantic.dev/2.14/v/extra_forbidden
+    >>> exit()
+```
+#### 7. Интеграция настроек с веб-сервисом
+**До изменения:**
+```python
+predictor = RentalPredictor("models/model.joblib")
+```
+**После изменения:**
+
+```python
+from app.config import settings
+
+predictor = RentalPredictor(settings.model_path)
+```
+
+| Критерий | До изменения | После изменения |
+| :--- | :--- | :--- |
+| Хранение пути | В коде | В конфигурации |
+| Изменение пути | Редактирование кода | Редактирование .env |
+| Централизованное управление | Нет | Да |
+
+
+#### 8.  Тестирование
+```console
+PS C:\Users\User\Projects\vot-lab11> uv run pytest -q tests
+    ...                                                                                                                                                                                                      [100%]
+    ============================================================================================== warnings summary ===============================================================================================
+    .venv\Lib\site-packages\fastapi\testclient.py:1
+    C:\Users\User\Projects\VOT-Lab11\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+        from starlette.testclient import TestClient as TestClient  # noqa
+
+    -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+    3 passed, 1 warning in 1.43s
+```
+### 5.10. Шаг 10. Загрузка модели через lifespan
+#### 1. Реализация механизма lifespan
+Файл `app/main.py` обновлён с использованием асинхронного контекстного менеджера.
+
+#### 2. Жизненный цикл приложения
+| Этап | Операция |
+| :--- | :--- |
+| Startup | Загрузка обученной модели |
+| До yield | Инициализация ресурсов |
+| yield | Обработка HTTP-запросов |
+| После yield | Очистка ресурсов |
+| Shutdown | Завершение работы приложения |
+
+#### 3. Проверка запуска и остановки сервиса
+
+**Запуск:**
+```console
+PS C:\Users\User\Projects\vot-lab11> uv run uvicorn app.main:app --port 8000
+    INFO:     Started server process [29292]
+    INFO:     Waiting for application startup.
+    Модель загружена: models/model.joblib
+    INFO:     Application startup complete.
+    INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+    INFO:     127.0.0.1:59194 - "GET /health HTTP/1.1" 200 OK
+```
+**Результат:**
+```console
+PS C:\Users\User\Projects> curl.exe http://localhost:8000/health
+    {"status":"ok","model_loaded":true}
+```
+
+**остановка:**
+```console
+    INFO:     Shutting down
+    INFO:     Waiting for application shutdown.
+    Сервис остановлен
+    INFO:     Application shutdown complete.
+    INFO:     Finished server process [29292]
+```
+#### 4. Проверка тестов
+```console
+    PS C:\Users\User\Projects\vot-lab11> uv run pytest -q tests
+    FF.                                                                                                                                                                                                      [100%]
+    ================================================================================================== FAILURES ===================================================================================================
+    _________________________________________________________________________________________________ test_health _________________________________________________________________________________________________
+
+        def test_health():
+            r = client.get("/health")
+        
+            assert r.status_code == 200
+    >       assert r.json() == {"status": "ok"}
+    E       AssertionError: assert {'status': 'o...oaded': False} == {'status': 'ok'}
+    E         
+    E         Omitting 1 identical items, use -vv to show
+    E         Left contains 1 more item:
+    E         {'model_loaded': False}
+    E         Use -v to get more diff
+
+    tests\test_api.py:24: AssertionError
+    _______________________________________________________________________________________________ test_predict_ok _______________________________________________________________________________________________
+
+        def test_predict_ok():
+    >       r = client.post("/predict", json=GOOD)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+    tests\test_api.py:28: 
+    _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    .venv\Lib\site-packages\httpx\_client.py:1144: in post
+        return self.request(
+    .venv\Lib\site-packages\starlette\testclient.py:518: in request
+        return super().request(
+    .venv\Lib\site-packages\httpx\_client.py:825: in request
+        return self.send(request, auth=auth, follow_redirects=follow_redirects)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    .venv\Lib\site-packages\httpx\_client.py:928: in send
+        raise exc
+    .venv\Lib\site-packages\httpx\_client.py:922: in send
+        response.read()
+    .venv\Lib\site-packages\httpx\_models.py:881: in read
+        self._content = b"".join(self.iter_bytes())
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    .venv\Lib\site-packages\httpx\_models.py:897: in iter_bytes
+        for raw_bytes in self.iter_raw():
+                        ^^^^^^^^^^^^^^^
+    .venv\Lib\site-packages\httpx\_models.py:951: in iter_raw
+        for raw_stream_bytes in self.stream:
+                                ^^^^^^^^^^^
+    .venv\Lib\site-packages\httpx\_client.py:153: in __iter__
+        for chunk in self._stream:
+                    ^^^^^^^^^^^^
+    .venv\Lib\site-packages\starlette\testclient.py:384: in iter_body
+        exit_stack.close()
+    ..\..\AppData\Local\Programs\Python\Python313\Lib\contextlib.py:627: in close
+        self.__exit__(None, None, None)
+    ..\..\AppData\Local\Programs\Python\Python313\Lib\contextlib.py:619: in __exit__
+        raise exc
+    ..\..\AppData\Local\Programs\Python\Python313\Lib\contextlib.py:604: in __exit__
+        if cb(*exc_details):
+        ^^^^^^^^^^^^^^^^
+    .venv\Lib\site-packages\starlette\testclient.py:399: in close_app
+        raise exception
+    .venv\Lib\site-packages\anyio\from_thread.py:272: in _call_func
+        retval = await retval_or_awaitable
+                ^^^^^^^^^^^^^^^^^^^^^^^^^
+    .venv\Lib\site-packages\starlette\testclient.py:366: in run_app
+        await self.app(scope, receive, send)
+    .venv\Lib\site-packages\fastapi\applications.py:1222: in __call__
+        await super().__call__(scope, receive, send)
+    .venv\Lib\site-packages\starlette\applications.py:96: in __call__
+        await self.middleware_stack(scope, receive, send)
+    .venv\Lib\site-packages\starlette\middleware\errors.py:186: in __call__
+        raise exc
+    .venv\Lib\site-packages\starlette\middleware\errors.py:164: in __call__
+        await self.app(scope, receive, _send)
+    .venv\Lib\site-packages\fastapi\telemetry\_asgi.py:164: in __call__
+        await self.app(scope, receive, send)
+    .venv\Lib\site-packages\fastapi\_body_limit.py:80: in __call__
+        await self.app(scope, receive, send)
+    .venv\Lib\site-packages\starlette\middleware\exceptions.py:63: in __call__
+        await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+    .venv\Lib\site-packages\starlette\_exception_handler.py:53: in wrapped_app
+        raise exc
+    .venv\Lib\site-packages\starlette\_exception_handler.py:42: in wrapped_app
+        await app(scope, receive, sender)
+    .venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py:18: in __call__
+        await self.app(scope, receive, send)
+    .venv\Lib\site-packages\starlette\routing.py:683: in __call__
+        await self.middleware_stack(scope, receive, send)
+    .venv\Lib\site-packages\fastapi\routing.py:2965: in app
+        await route.handle(scope, receive, send)
+    .venv\Lib\site-packages\fastapi\routing.py:1381: in handle
+        await super().handle(scope, receive, send)
+    .venv\Lib\site-packages\starlette\routing.py:289: in handle
+        await self.app(scope, receive, send)
+    .venv\Lib\site-packages\fastapi\routing.py:179: in app
+        await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+    .venv\Lib\site-packages\starlette\_exception_handler.py:53: in wrapped_app
+        raise exc
+    .venv\Lib\site-packages\starlette\_exception_handler.py:42: in wrapped_app
+        await app(scope, receive, sender)
+    .venv\Lib\site-packages\fastapi\routing.py:165: in app
+        response = await f(request)
+                ^^^^^^^^^^^^^^^^
+    .venv\Lib\site-packages\fastapi\routing.py:769: in app
+        raw_response = await run_endpoint_function(
+    .venv\Lib\site-packages\fastapi\routing.py:390: in run_endpoint_function
+        return await run_in_threadpool(
+    .venv\Lib\site-packages\starlette\concurrency.py:34: in run_in_threadpool
+        return await anyio.to_thread.run_sync(func)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    .venv\Lib\site-packages\anyio\to_thread.py:65: in run_sync
+        return await get_async_backend().run_sync_in_worker_thread(
+    .venv\Lib\site-packages\anyio\_backends\_asyncio.py:2779: in run_sync_in_worker_thread
+        return await future
+            ^^^^^^^^^^^^
+    .venv\Lib\site-packages\anyio\_backends\_asyncio.py:1124: in run
+        result = context.run(func, *args)
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+    .venv\Lib\site-packages\fastapi\telemetry\_api.py:251: in _run_sync_endpoint
+        return function(**arguments)
+            ^^^^^^^^^^^^^^^^^^^^^
+    _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    req = RentalRequest(district='Есиль', rooms=1, area=33.1, floor=2, floors=16, year=1994, furniture='yes', dist_center=3.3, price=165000.0, photos=1)
+
+        @app.post("/predict")
+        def predict(req: RentalRequest):
+    >       proba = ml["predictor"].predict(req.model_dump())
+                    ^^^^^^^^^^^^^^^
+    E       KeyError: 'predictor'
+
+    app\main.py:35: KeyError
+    ============================================================================================== warnings summary ===============================================================================================
+    .venv\Lib\site-packages\fastapi\testclient.py:1
+    C:\Users\User\Projects\VOT-Lab11\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+        from starlette.testclient import TestClient as TestClient  # noqa
+
+    -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+    =========================================================================================== short test summary info ===========================================================================================
+    FAILED tests/test_api.py::test_health - AssertionError: assert {'status': 'o...oaded': False} == {'status': 'ok'}
+    FAILED tests/test_api.py::test_predict_ok - KeyError: 'predictor'
+    2 failed, 1 passed, 1 warning in 0.88s
+```
+
+| Тест | Результат | Причина |
+| :--- | :---: | :--- |
+| test_health | FAILED | Изменена структура ответа |
+| test_predict_ok | FAILED | Не выполнен lifespan |
+| test_predict_invalid | PASSED | Валидация выполняется до модели |
+
