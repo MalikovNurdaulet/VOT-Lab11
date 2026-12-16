@@ -586,3 +586,123 @@ http://localhost:8000/docs#/
 ![Схема RentalRequest](assets/output4.png)
 
 </div>
+
+### 5.8. Шаг 8. Корректный и некорректный запрос
+#### 1.  Без необязательных полей
+
+```console
+PS C:\Users\User\Projects> curl.exe -X POST http://localhost:8000/predict `
+>>     -H "Content-Type: application/json" `
+>>     -d '{\"district\":\"Есиль\",\"rooms\":1,\"area\":33.1,\"floor\":2,\"floors\":16,\"dist_center\":3.3,\"price\":165000,\"photos\":1}'
+
+{"rented_proba":0.161,"rented_14":false}
+```
+
+#### 2. Ошибочные данные: чужой район, комнаты словом, отрицательная цена
+```console
+PS C:\Users\User\Projects> curl.exe -X POST http://localhost:8000/predict `
+    >>     -H "Content-Type: application/json" `
+    >>     -d '{\"district\":\"Медеу\",\"rooms\":\"две\",\"area\":33.1,\"floor\":2,\"floors\":16,\"dist_center\":3.3,\"price\":-1,\"photos\":1}'
+
+    {"detail":[
+        {"type":"literal_error","loc":["body","district"],
+            "msg":"Input should be 'Алматы', 'Байконур', 'Есиль', 'Нура' or 'Сарыарка'","input":"Медеу",
+            "ctx":{"expected":"'Алматы', 'Байконур', 'Есиль', 'Нура' or 'Сарыарка'"}},  
+        {"type":"int_parsing","loc":["body","rooms"],
+            "msg":"Input should be a valid integer, unable to parse string as an integer","input":"две"},  
+        {"type":"greater_than","loc":["body","price"],
+            "msg":"Input should be greater than 0","input":-1,
+            "ctx":{"gt":0.0}}  
+    ]}
+```
+
+#### 3. Проверка HTTP-методов и маршрутизации
+```console
+PS C:\Users\User\Projects> curl.exe -i http://localhost:8000/predict
+    HTTP/1.1 405 Method Not Allowed
+    date: Wed, 16 Dec 2026 18:40:41 GMT
+    server: uvicorn
+    allow: POST
+    content-length: 31
+    content-type: application/json
+
+    {"detail":"Method Not Allowed"}
+    
+ PS C:\Users\User\Projects> curl.exe -i http://localhost:8000/unknown
+    HTTP/1.1 404 Not Found
+    date: Wed, 16 Dec 2026 18:41:03 GMT
+    server: uvicorn
+    content-length: 22
+    content-type: application/json
+
+    {"detail":"Not Found"}
+```
+#### 4. Сравнение HTTP-кодов
+| Код | Название | Причина |
+| ---: | :--- | :--- |
+| 200 | OK | Запрос успешно обработан |
+| 404 | Not Found | Эндпоинт отсутствует |
+| 405 | Method Not Allowed | HTTP-метод не поддерживается |
+| 422 | Unprocessable Entity | Ошибка валидации данных |
+
+#### 5. Автоматизированное тестирование API
+```console
+PS C:\Users\User\Projects\vot-lab11> uv run pytest -q tests
+    ...                                                                                                                                                                          [100%]
+    ================================================================================ warnings summary =================================================================================
+    .venv\Lib\site-packages\fastapi\testclient.py:1
+    C:\Users\User\Projects\VOT-Lab11\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+        from starlette.testclient import TestClient as TestClient  # noqa
+
+    -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+    3 passed, 1 warning in 1.62s
+    
+PS C:\Users\User\Projects\vot-lab11> uv run pytest -v tests
+    =============================================================================== test session starts ===============================================================================
+    platform win32 -- Python 3.13.16, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\User\Projects\VOT-Lab11\.venv\Scripts\python.exe
+    cachedir: .pytest_cache
+    rootdir: C:\Users\User\Projects\vot-lab11
+    configfile: pyproject.toml
+    plugins: anyio-4.16.0
+    collected 3 items                                                                                                                                                                  
+
+    tests/test_api.py::test_health PASSED                                                                                                                                        [ 33%]
+    tests/test_api.py::test_predict_ok PASSED                                                                                                                                    [ 66%]
+    tests/test_api.py::test_predict_invalid PASSED 
+    ================================================================================ warnings summary =================================================================================
+    .venv\Lib\site-packages\fastapi\testclient.py:1
+    C:\Users\User\Projects\VOT-Lab11\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+        from starlette.testclient import TestClient as TestClient  # noqa
+
+    -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+    ========================================================================== 3 passed, 1 warning in 1.43s ===========================================================================
+```
+
+#### 7. Эксперимент с ошибочным тестом
+
+```console
+PS C:\Users\User\Projects\vot-lab11> uv run pytest -q tests
+    ..F                                                                                                                                                                          [100%]
+    ==================================================================================== FAILURES =====================================================================================
+    ______________________________________________________________________________ test_predict_invalid _______________________________________________________________________________
+
+        def test_predict_invalid():
+            r = client.post("/predict", json={**GOOD, "price": -1})
+        
+    >       assert r.status_code == 200
+    E       assert 422 == 200
+    E        +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+
+    tests\test_api.py:37: AssertionError
+    ================================================================================ warnings summary =================================================================================
+    .venv\Lib\site-packages\fastapi\testclient.py:1
+    C:\Users\User\Projects\VOT-Lab11\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+        from starlette.testclient import TestClient as TestClient  # noqa
+
+    -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+    ============================================================================= short test summary info =============================================================================
+    FAILED tests/test_api.py::test_predict_invalid - assert 422 == 200
+    1 failed, 2 passed, 1 warning in 1.52s
+```
+
+### 5.9. Шаг 9. Настройки Settings и .env
