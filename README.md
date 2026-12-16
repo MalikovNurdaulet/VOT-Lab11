@@ -506,6 +506,83 @@ PS C:\Users\User\Projects> curl.exe -X POST http://localhost:8000/predict `
 | rented_proba | float | 0.164 | 
 | rented_14 | bool | false |
 
-```bash
+```console
 INFO:     127.0.0.1:59706 - "POST /predict HTTP/1.1" 200 OK
+
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [17928]
+INFO:     Stopping reloader process [24360]
 ```
+
+
+### 5.7. Шаг 7. Проверка через /docs
+#### 1. документация API
+
+```console
+PS C:\Users\User\Projects\vot-lab11> uv run uvicorn app.main:app --reload --port 8000                                     
+    INFO:     Will watch for changes in these directories: ['C:\\Users\\User\\Projects\\vot-lab11']
+    INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+    INFO:     Started reloader process [16272] using StatReload
+    INFO:     Started server process [640]
+    INFO:     Waiting for application startup.
+    INFO:     Application startup complete.
+```
+http://localhost:8000/docs#/
+
+#### 2. Проверка корректного запроса
+```json
+{
+    "district": "Есиль",
+    "rooms": 1,
+    "area": 33.1,
+    "floor": 2,
+    "floors": 16,
+    "year": 1994,
+    "furniture": "yes",
+    "dist_center": 3.3,
+    "price": 165000,
+    "photos": 1
+}
+```
+<div align="center">
+![Корректный запрос](assets/output2.png)
+</div>
+
+#### 3. Проверка некорректного запроса
+```json
+{
+    "district": "Есиль",
+    "rooms": 1,
+    "area": 33.1,
+    "floor": 2,
+    "floors": 16,
+    "year": 1994,
+    "furniture": "yes",
+    "dist_center": 3.3,
+    "price": -1,
+    "photos": 1
+}
+```
+<div align="center">
+
+![Некорректный запрос](assets/output3.png)
+
+</div>
+
+#### 4.  анализ результатов
+| Критерий | Корректный запрос | Некорректный запрос |
+| :--- | :--- | :--- |
+| Стоимость аренды | 165 000 ₸ | -1 ₸ |
+| HTTP-код | 200 | 422 |
+| Валидация Pydantic | Успешна | Неуспешна |
+| Вызов модели | Да | Нет |
+| Результат | Вероятность 0.164 | Ошибка валидации |
+
+#### 5. Изучение схемы RentalRequest ValidationError
+<div align="center">
+
+![Схема RentalRequest](assets/output4.png)
+
+</div>
