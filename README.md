@@ -459,3 +459,53 @@ http://localhost:8000/health
     INFO:     Stopping reloader process [22368]
 ```
 
+
+### 5.6. Шаг 6.  Эндпоинт /predict 
+#### 1. Реализация эндпоинта
+```python
+from fastapi import FastAPI
+from app.predictor import RentalPredictor
+from app.schemas import RentalRequest
+app = FastAPI(title="Аренда в Астане: сдадут ли за 14 дней")
+predictor = RentalPredictor("models/model.joblib")
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+@app.post("/predict")
+def predict(req: RentalRequest):
+    proba = predictor.predict(req.model_dump())
+
+    return {
+        "rented_proba": round(proba, 3),
+        "rented_14": proba >= 0.5
+    }
+```
+#### 2. Проверка работоспособности
+
+Запуск сервера:
+```bash
+PS C:\Users\User\Projects\vot-lab11> uv run uvicorn app.main:app --reload --port 8000
+    INFO:     Will watch for changes in these directories: ['C:\\Users\\User\\Projects\\vot-lab11']
+    INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+    INFO:     Started reloader process [24360] using StatReload
+    INFO:     Started server process [17928]
+    INFO:     Waiting for application startup.
+    INFO:     Application startup complete.
+```
+
+**Ответ сервера:**
+```bash
+PS C:\Users\User\Projects> curl.exe -X POST http://localhost:8000/predict `
+    >>     -H "Content-Type: application/json" `
+    >>     -d '{\"district\":\"Есиль\",\"rooms\":1,\"area\":33.1,\"floor\":2,\"floors\":16,\"year\":1994,\"furniture\":\"yes\",\"dist_center\":3.3,\"price\":165000,\"photos\":1}'
+    {"rented_proba":0.164,"rented_14":false}
+```
+
+| Поле ответа | Тип | Значение | 
+| :--- | :--- | :--- |
+| rented_proba | float | 0.164 | 
+| rented_14 | bool | false |
+
+```bash
+INFO:     127.0.0.1:59706 - "POST /predict HTTP/1.1" 200 OK
+```

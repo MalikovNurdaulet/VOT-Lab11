@@ -3,11 +3,20 @@
 """
 
 from fastapi import FastAPI
-
+from app.predictor import RentalPredictor     
+from app.schemas import RentalRequest         
 
 app = FastAPI(title="Аренда в Астане: сдадут ли за 14 дней")
-
+predictor = RentalPredictor("models/model.joblib")
 
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+@app.post("/predict")
+def predict(req: RentalRequest):
+    proba = predictor.predict(req.model_dump())
+    return {
+        "rented_proba": round(proba, 3),
+        "rented_14": proba >= 0.5
+    }
