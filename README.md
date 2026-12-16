@@ -199,43 +199,189 @@ PS C:\Users\User\Projects\vot-lab11> uv add --dev pytest httpx
     + pytest==9.2.0
 ```
 
-#### Вывод
 
-<!-- Добавить вывод после успешной установки зависимостей -->
-## Что в каталоге
+### 5.2. Шаг 2. Запуск готовой модели
+#### 1. Обучение модели
 
-```
-astana-rent-service/
-├── pyproject.toml     # зависимости проекта
-├── uv.lock            # зафиксированные версии пакетов (не редактировать вручную)
-├── .python-version    # версия Python: 3.12
-├── .env.example       # шаблон настроек
-├── .gitignore
-├── train.py           # обучение модели (готовый код)
-├── data/
-│   └── astana_rent_class_1.csv   # 600 объявлений, август–сентябрь 2026
-└── models/            # сюда train.py сохранит модель
+Для обучения используется предоставленный скрипт `train.py`.
+
+```console
+uv run train.py
 ```
 
-## Запуск обучения
+В качестве алгоритма классификации используется Random Forest.
 
-```bash
-cp .env.example .env      # PowerShell: copy .env.example .env
-uv sync                   # окружение строго по uv.lock
-uv run train.py           # обучение → models/model.joblib
+Разделение данных осуществляется по времени, что позволяет
+приблизить условия тестирования к реальному прогнозированию
+на новых объявлениях.
+
+| Характеристика | Значение |
+| :--- | ---: |
+| Общее количество наблюдений | 600 |
+| Обучающая выборка | 477 |
+| Тестовая выборка | 123 |
+| Количество признаков | 10 |
+| Доля положительного класса | 34% |
+| Временная граница | 2026-09-19 |
+
+#### 2. Оценка качества модели
+
+| n_estimators | ROC-AUC | Accuracy |
+| ---: | ---: | ---: |
+| 50 | 0.689 | 0.772 |
+| **100** | **0.711** | **0.813** |
+| 200 | 0.687 | 0.789 |
+| Baseline | 0.500 | 0.748 |
+
+**Анализ результатов:**
+
+- Оптимальное количество деревьев — 100.
+- Максимальное значение ROC-AUC — 0.711.
+- Максимальная Accuracy — 81,3%.
+- Правильно классифицировано 100 из 123 наблюдений.
+- Прирост Accuracy относительно Baseline — 6,5 п.п.
+- Результаты подтверждены повторным независимым запуском.
+
+Лучшее значение: n_estimators=100
+Модель сохранена: models\model.joblib
+
+```console
+PS C:\Users\User\Projects\vot-lab11> uv run python
+    Python 3.13.16 (tags/v3.13.16:cbc944f, Sep 30 2026, 19:17:50) [MSC v.1944 64 bit (AMD64)] on win32
+    Type "help", "copyright", "credits" or "license" for more information.
+    Ctrl click to launch VS Code Native REPL (https://aka.ms/python-native-repl)
+    >>> from app.predictor import RentalPredictor
+    ... p = RentalPredictor("models/model.joblib")
+    ... print(p.features)
+    ... 
+    ['district', 'rooms', 'area', 'floor', 'floors', 'year', 'furniture', 'dist_center', 'price', 'photos']
+    >>> flat = {
+    ...     "district": "Есиль",
+    ...     "rooms": 1,
+    ...     "area": 33.1,
+    ...     "floor": 2,
+    ...     "floors": 16,
+    ...     "year": 1994,
+    ...     "furniture": "yes",
+    ...     "dist_center": 3.3,
+    ...     "price": 165000,
+    ...     "photos": 1
+    ... }
+    >>> print(round(p.predict(flat), 3))
+    0.164
+    >>> print(round(p.predict({
+    ...     **flat,
+    ...     "year": None,
+    ...     "furniture": None
+    ... }), 3))
+    0.161
+    >>> print(round(p.predict({
+    ...     **flat,
+    ...     "price": 110000,
+    ...     "photos": 15
+    ... }), 3))
+    0.376
+```
+#### Результаты прогнозирования
+
+| № | Сценарий | Вероятность | Прогноз |
+| ---: | :--- | ---: | :---: |
+| 1 | Исходное объявление | 16,35% | False |
+| 2 | Без года постройки и мебели | 16,11% | False |
+| 3 | Снижение цены до 110 000 ₸ и увеличение числа фото до 15 | 37,56% | False |
+| 4 | Опечатка `photo` вместо `photos` | 25,13% | False |
+
+
+
+### 5.3. 3. Знакомство с Pydantic
+
+**Цель:** изучить механизмы валидации входных данных,
+автоматического преобразования типов и обработки
+исключений с использованием библиотеки Pydantic.
+
+**Результат:**
+
+```console
+PS C:\Users\User\Projects\vot-lab11> uv run pydantic_demo.py 
+    district='Есиль' rooms=2 price=165000.0 year=None
+    {'district': 'Есиль', 'rooms': 2, 'price': 165000.0, 'year': None}
+    Ошибок: 2
+    ('rooms',) Input should be a valid integer, unable to parse string as an integer
+    ('price',) Input should be greater than 0
+PS C:\Users\User\Projects\vot-lab11> uv run pydantic_demo.py
+    district='Есиль' rooms=2 price=165000.0 year=None
+    {'district': 'Есиль', 'rooms': 2, 'price': 165000.0, 'year': None}
+    Ошибок: 2
+    ('rooms',) Input should be greater than or equal to 1
+    ('price',) Input should be greater than 0
 ```
 
-Обучение занимает около 10 секунд. Ожидаемый результат: лучшее `n_estimators=100`,
-ROC AUC на тесте 0.711, accuracy 0.813.
+### 5.4. Шаг 4. Схема входных данных 
+#### Описание входных признаков
 
-## Модель
+| Признак | Тип данных | Ограничение | Обязательное |
+| :--- | :--- | :--- | :---: |
+| district | Literal | Один из пяти районов | Да |
+| rooms | int | От 1 до 6 | Да |
+| area | float | > 0 | Да |
+| floor | int | ≥ 1 | Да |
+| floors | int | ≥ 1 | Да |
+| year | int или None | Без ограничения диапазона | Нет |
+| furniture | Literal или None | yes, no, None | Нет |
+| dist_center | float | ≥ 0 | Да |
+| price | float | > 0 | Да |
+| photos | int | ≥ 0 | Да |
 
-| | |
-|---|---|
-| Задача | бинарная классификация: `rented_14` — сдана ли квартира за 14 дней |
-| Признаки | `district`, `rooms`, `area`, `floor`, `floors`, `year`, `furniture`, `dist_center`, `price`, `photos` |
-| Модель | `Pipeline`: заполнение пропусков + one-hot для `district`, `furniture` → `RandomForestClassifier` |
-| Подбор | `n_estimators` из 50 / 100 / 200 по ROC AUC |
-| Разделение | по дате публикации: последние 20 % объявлений — тест |
+**Результат:**
 
-Имена полей в схеме запроса сервиса должны совпадать с этими десятью признаками.
+```console
+PS C:\Users\User\Projects\vot-lab11> uv run python
+    Python 3.13.16 (tags/v3.13.16:cbc944f, Sep 30 2026, 19:17:50) [MSC v.1944 64 bit (AMD64)] on win32
+    Type "help", "copyright", "credits" or "license" for more information.
+    Ctrl click to launch VS Code Native REPL (https://aka.ms/python-native-repl)
+    >>> from app.schemas import RentalRequest
+    >>> req = RentalRequest(
+    ...     district="Есиль",
+    ...     rooms="1",
+    ...     area=33.1,
+    ...     floor=2,
+    ...     floors=16,
+    ...     dist_center=3.3,
+    ...     price="165000",
+    ...     photos=1
+    ... )
+    ... 
+    ... print(req)
+    ... print(req.model_dump())
+    ... 
+    district='Есиль' rooms=1 area=33.1 floor=2 floors=16 year=None furniture=None dist_center=3.3 price=165000.0 photos=1
+    {'district': 'Есиль', 'rooms': 1, 'area': 33.1, 'floor': 2, 'floors': 16, 'year': None, 'furniture': None, 'dist_center': 3.3, 'price': 165000.0, 'photos': 1}
+    >>> RentalRequest(
+    ...     district="Есиль",
+    ...     rooms=1,
+    ...     area=33.1,
+    ...     floor=2,
+    ...     floors=16,
+    ...     dist_center=3.3,
+    ...     price=165000,
+    ...     photo=15
+    ... )
+    Traceback (most recent call last):
+    File "<python-input-2>", line 1, in <module>
+        RentalRequest(
+        ~~~~~~~~~~~~~^
+            district="Есиль",
+            ^^^^^^^^^^^^^^^^^
+        ...<6 lines>...
+            photo=15
+            ^^^^^^^^
+        )
+        ^
+    File "C:\Users\User\Projects\vot-lab11\.venv\Lib\site-packages\pydantic\main.py", line 280, in __init__
+        validated_self = self.__pydantic_validator__.validate_python(data, self_instance=self)
+    pydantic_core._pydantic_core.ValidationError: 1 validation error for RentalRequest
+    photos
+    Field required [type=missing, input_value={'district': 'Есиль'...e': 165000, 'photo': 15}, input_type=dict]
+        For further information visit https://errors.pydantic.dev/2.14/v/missing
+    >>> exit()
+```
