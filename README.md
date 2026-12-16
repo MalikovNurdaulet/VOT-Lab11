@@ -15,8 +15,8 @@
 **Тема:** Воспроизводимый ML-проект в Git  
 **Специальность:** Прикладная статистика и Data Science  
 **Проверил(а):** Тихонова О. А.  
-**Репозиторий:** [MalikovNurdaulet/PAD-Lab11](https://github.com/MalikovNurdaulet/PAD-Lab11)
-
+**Репозиторий:** [MalikovNurdaulet/PAD-Lab11](https://github.com/MalikovNurdaulet/VOT-Lab11)
+**Ветка:** [MalikovNurdaulet/PAD-Lab11/Lab11-fastapi-service](https://github.com/MalikovNurdaulet/VOT-Lab11/tree/lab11-fastapi-service)
 </div>
 
 ---
