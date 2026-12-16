@@ -385,3 +385,77 @@ PS C:\Users\User\Projects\vot-lab11> uv run python
         For further information visit https://errors.pydantic.dev/2.14/v/missing
     >>> exit()
 ```
+
+### 5.5. Шаг 5. Приложение FastAPI и /health  
+#### 1. Создание приложения FastAPI
+```python
+from fastapi import FastAPI
+
+
+app = FastAPI(title="Аренда в Астане: сдадут ли за 14 дней")
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+```
+#### 2. Запуск сервера Uvicorn
+```console
+uv run uvicorn app.main:app --reload --port 8000
+```
+
+| Параметр | Назначение |
+| :--- | :--- |
+| `uv run` | Запуск внутри виртуального окружения |
+| `app.main` | Модуль приложения |
+| `:app` | Экземпляр FastAPI |
+| `--reload` | Автоматический перезапуск при изменении кода |
+| `--port 8000` | Порт веб-сервера |
+
+**Результат запуска:**
+
+```console
+PS C:\Users\User\Projects\vot-lab11> uv run uvicorn app.main:app --reload --port 8000
+    INFO:     Will watch for changes in these directories: ['C:\\Users\\User\\Projects\\vot-lab11']
+    INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+    INFO:     Started reloader process [22368] using StatReload
+    INFO:     Started server process [22224]
+    INFO:     Waiting for application startup.
+    INFO:     Application startup complete.
+```
+
+#### 3. Проверка эндпоинта GET /health
+```console
+PS C:\Users\User\Projects> curl.exe http://localhost:8000/health
+    {"status":"ok"}
+PS C:\Users\User\Projects> curl.exe -i http://localhost:8000/health
+    HTTP/1.1 200 OK
+    date: Wed, 16 Dec 2026 17:01:03 GMT
+    server: uvicorn
+    content-length: 15
+    content-type: application/json
+
+    {"status":"ok"}
+```
+
+#### 4. Проверка через браузер
+
+Проверена доступность эндпоинта по адресу:
+
+http://localhost:8000/health
+
+<div align="center">
+
+![Запуск сервера Uvicorn](assets/output1.png)
+
+</div>  
+
+
+```console
+    INFO:     Shutting down
+    INFO:     Waiting for application shutdown.
+    INFO:     Application shutdown complete.
+    INFO:     Finished server process [22224]
+    INFO:     Stopping reloader process [22368]
+```
+
