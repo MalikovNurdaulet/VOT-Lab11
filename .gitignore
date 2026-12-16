@@ -7,6 +7,5 @@ __pycache__/
 *.pyc
 
 # данные и обученные модели (большие файлы)
-data/*.csv
 models/*.joblib
 models/*.json

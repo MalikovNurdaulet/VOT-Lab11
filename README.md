@@ -995,3 +995,7 @@ PS C:\Users\User\Projects> curl.exe http://localhost:8000/health
 | test_predict_ok | FAILED | Не выполнен lifespan |
 | test_predict_invalid | PASSED | Валидация выполняется до модели |
 
+
+
+### 5.11. Шаг 11. Результат в Git 
+#### 1. Реализация механизма lifespan
